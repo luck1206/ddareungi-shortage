@@ -1,0 +1,8 @@
+pandas
+pyarrow
+scikit-learn
+lightgbm
+xgboost
+shap
+matplotlib
+python-dotenv

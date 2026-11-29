@@ -218,3 +218,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---- 팀 프로젝트 ----
+# 데이터는 구글드라이브로만 공유 (용량 + 라이선스)
+data/
+*.zip
+*.csv
+*.parquet
+# API 키
+.env
