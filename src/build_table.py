@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import config  # noqa: E402
 
-USE_FAKE = True   # 팀원 1·2 파일이 오면 False 로 바꾼다
+USE_FAKE = False  # True 로 바꾸면 가짜 데이터로 코드만 테스트
 
 INTERIM = ROOT / config.INTERIM
 PROCESSED = ROOT / config.PROCESSED

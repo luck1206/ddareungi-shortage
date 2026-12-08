@@ -14,6 +14,10 @@ FCST_ISSUE  = 17            # 전날 17시(KST) 발표 예보 사용 (= 08시 UT
 
 # 타깃
 SHORTAGE_MIN = 1            # 재고가 이 값 이하가 되면 부족(1)  ※ 팀 회의로 확정
+# 정답(y)으로 쓸 팀원 2 target 파일의 컬럼  ※ 팀 회의로 확정
+#   "shortage_transition_07_10": 07시엔 3대 이상 있었는데 10시까지 2대 이하로 떨어짐 (기준2, 추천)
+#   "shortage"                 : 07~10시 최소 재고 2대 이하 (기준1, 늘 비어 있는 대여소가 대부분)
+TARGET_COL = "shortage_transition_07_10"
 
 # 피처
 ROLL_WEEKS = 4              # 지난 4주 같은 요일 평균
