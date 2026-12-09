@@ -22,6 +22,8 @@ TARGET_COL = "shortage_transition_07_10"
 # 피처
 ROLL_WEEKS = 4              # 지난 4주 같은 요일 평균
 MIN_DAYS   = 2              # 평균에 쓸 날이 이보다 적으면 결측 처리  ※ 팀 회의로 확정
+RAIN_MM    = 1.0            # 유지율: 07~10시 관측 강수 합이 이 값(mm) 이상이면 '비 온 날'
+SHRINK_K   = 10             # 유지율: 비 온 날이 적은 대여소를 전체 평균 쪽으로 당기는 세기
 
 # 기타
 SEED = 42
