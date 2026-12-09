@@ -227,3 +227,11 @@ data/
 *.parquet
 # API 키
 .env
+
+# 추가 데이터 파일 제외
+*.xlsx
+*.xls
+
+# 추가 API 키 설정 파일 제외
+.env.*
+!.env.example
