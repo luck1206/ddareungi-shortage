@@ -50,14 +50,15 @@ LABEL = {
     "y_d7": "7일 전 부족", "stock17_d1": "전날 17시 재고",
     "fcst_temp": "예보 기온", "fcst_rain": "예보 강수량", "fcst_pop": "예보 강수확률",
     "retention": "출근 수요 유지율",
+    "ret_x_pop": "유지율×강수확률", "drop_x_pop": "(1-유지율)×강수확률",
 }
 
 
 def pick_model(name=None):
-    """이름을 안 주면 C → B → A 순서로 있는 LightGBM을 고른다."""
+    """이름을 안 주면 D → C → B → A 순서로 있는 LightGBM을 고른다."""
     if name:
         return name
-    for exp in ("C", "B", "A"):
+    for exp in ("D", "C", "B", "A"):
         if (MODEL_DIR / f"{exp}_LightGBM.joblib").exists():
             return f"{exp}_LightGBM"
     sys.exit("모델 파일이 없습니다. 먼저 python -m src.train 을 실행하세요.")

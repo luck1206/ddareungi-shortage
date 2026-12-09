@@ -44,7 +44,8 @@ FEAT_A = ["dow", "month", "is_weekend", "is_holiday", "docks",
           "rent_d1", "rent_d7", "y_d7", "stock17_d1"]
 FEAT_B = FEAT_A + ["fcst_temp", "fcst_rain", "fcst_pop"]
 FEAT_C = FEAT_B + ["retention"]
-EXPERIMENTS = {"A": FEAT_A, "B": FEAT_B, "C": FEAT_C}
+FEAT_D = FEAT_C + ["ret_x_pop", "drop_x_pop"]      # 유지율 × 강수확률 상호작용
+EXPERIMENTS = {"A": FEAT_A, "B": FEAT_B, "C": FEAT_C, "D": FEAT_D}
 
 
 def make_models():

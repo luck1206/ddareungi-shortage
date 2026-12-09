@@ -152,6 +152,14 @@ def build(t):
     df["dow"] = d.dt.dayofweek          # 0=월 ... 6=일
     df["month"] = d.dt.month
     df["is_weekend"] = (df["dow"] >= 5).astype(int)
+
+    # 상호작용: 유지율은 '내일 비가 올 때'만 의미가 있다 → 강수확률과 곱한다
+    #   ret_x_pop  = 유지율 × 강수확률(0~1)       : 비 와도 탈 사람이 남는 정도
+    #   drop_x_pop = (1 - 유지율) × 강수확률(0~1) : 비 때문에 줄어들 수요
+    if "retention" in df:
+        p = df["fcst_pop"] / 100
+        df["ret_x_pop"] = df["retention"] * p
+        df["drop_x_pop"] = (1 - df["retention"]) * p
     return df
 
 
