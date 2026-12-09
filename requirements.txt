@@ -6,3 +6,7 @@ xgboost
 shap
 matplotlib
 python-dotenv
+numpy
+requests
+pyproj
+openpyxl
