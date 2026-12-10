@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>따릉이 연구 모델 예측</title>
+<style>body{font:15px system-ui,sans-serif;background:#f3f6f7;color:#18323a;margin:0}main{max-width:1100px;margin:auto;padding:24px}section{background:white;border:1px solid #d5e0e3;padding:18px;border-radius:10px;margin:16px 0;overflow:auto}h1,h2{margin:0 0 12px}h2{font-size:19px}table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:9px;border-bottom:1px solid #d5e0e3;text-align:right;white-space:nowrap}td:first-child,th:first-child{text-align:left}button,input{font:inherit;padding:8px}a{color:#17665b}#notice{white-space:pre-line}#detail{white-space:pre-wrap} .muted{color:#53666e}</style></head>
+<body><main><a href="/">기존 지도 프로그램</a><h1>출근 수요 유지율 기반 연구 모델</h1><p class="muted">기존 웹 모델과 별도 결과입니다. 학습된 연구 모델과 검증된 입력이 없는 경우 예측하지 않습니다.</p>
+<section><h2>예측 정보</h2><p id="notice">자료 확인 중</p></section>
+<section><h2>부족 전환 위험 상위 50곳</h2><p>07시 재고 3대 이상 → 10시까지 2대 이하. 점수는 보정된 확률로 해석하지 않습니다.</p><label>대여소 번호 <input id="query" placeholder="검색"></label><table id="stations"></table><p id="detail"></p></section>
+<section><h2>연구 성능 비교 (2025 평가)</h2><p class="muted">팀의 results.csv 원본 수치. 2024년 검증 기준으로 선정한 모델만 사용합니다.</p><table id="metrics"></table></section>
+</main><script>
+"use strict";
+const $=id=>document.getElementById(id);
+function table(id,head,rows,onClick){const t=$(id);t.replaceChildren();let r=t.insertRow();for(const x of head){const c=document.createElement("th");c.textContent=x;r.append(c)}for(const row of rows){r=t.insertRow();for(const x of row){const c=r.insertCell();c.textContent=x??"—"}if(onClick){r.tabIndex=0;r.addEventListener("click",()=>onClick(row));r.addEventListener("keydown",e=>{if(e.key==="Enter")onClick(row)})}}}
+function fmt(v,n=3){return typeof v==="number"?v.toFixed(n):"—"}
+fetch("research.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("연구 예측 자료 없음");return r.json()}).then(d=>{
+$("notice").textContent=[d.mode==="replay"?"과거 2025년 평가 재현":"입력 스냅샷 기반 예측 (실시간 수집 아님)", "대상일: "+d.date,"기준 시각(KST): "+d.cutoff_kst,"모델: "+d.model,"임계값: "+d.threshold,"예측 대상 "+d.scored_count+" / "+d.candidate_count+"곳, 제외 "+d.excluded_count+"곳","입력 변수: "+d.features.join(", ")].join("\n");
+function render(){const q=$("query").value.trim();const rows=d.stations.filter(x=>String(x.station_id).includes(q)).slice(0,50);table("stations",["순위","대여소","위험 점수","분류","유지율","기온","강수량","POP"],rows.map(x=>[x.rank,x.station_id,fmt(x.score),x.prediction,fmt(x.retention),fmt(x.fcst_temp,1),fmt(x.fcst_rain,1),fmt(x.fcst_pop,1)]),row=>{const s=d.shap?.[String(row[1])];$("detail").textContent=s?"SHAP (모델 원점수에 대한 기여):\n"+Object.entries(s).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).map(([k,v])=>k+": "+fmt(v)).join("\n"):"이 대여소의 SHAP 자료는 제공되지 않았습니다."})}
+$("query").addEventListener("input",render);render();const cols=["실험","모델","PR-AUC","F1","Top50_Precision","Top50_Recall","임계값"];table("metrics",cols,d.metrics.map(x=>cols.map(k=>typeof x[k]==="number"?fmt(x[k]):x[k])));
+}).catch(e=>{$("notice").textContent="예측 불가: "+e.message+". 연구 모델과 입력 자료를 준비한 뒤 내보내기 명령을 실행하세요."});
+</script></body></html>
