@@ -1,0 +1,12 @@
+.env
+.env.*
+.venv/
+__pycache__/
+inputs/
+research_data/
+ddareungi/research.json
+legacy/
+*.zip
+*.csv
+*.parquet
+*.joblib
