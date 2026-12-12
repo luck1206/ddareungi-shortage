@@ -235,3 +235,6 @@ data/
 # 추가 API 키 설정 파일 제외
 .env.*
 !.env.example
+
+# 결과표는 커밋한다 (데이터가 아니라 실험 결과)
+!outputs/tables/*.csv
