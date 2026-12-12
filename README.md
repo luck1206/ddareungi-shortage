@@ -46,3 +46,6 @@ data/            (GitHub 제외) raw → interim → processed
 ```
 pip install -r requirements.txt
 ```
+
+## 최종 웹 시연 (2026-12-13)
+연구 및 웹 시연은 공식 main의 F LightGBM으로 통일한다. **2025년 재현, 전날 18시 시점 가정**이며 실시간 예측이 아니다. 활성 웹 실행 방법과 공식 산출물 요구사항은 [web_research/README_KO.md](web_research/README_KO.md)를 참조한다. 이 브랜치의 기존 독립 A~D 학습 코드와 결과는 과거 실험 보존용이며 공식 F 학습 코드는 main에 있다. 공식 F 모델 및 평가 데이터 미확보로 실제 웹 추론은 아직 검증 전이다.
