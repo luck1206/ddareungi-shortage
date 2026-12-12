@@ -160,6 +160,17 @@ def build(t):
         p = df["fcst_pop"] / 100
         df["ret_x_pop"] = df["retention"] * p
         df["drop_x_pop"] = (1 - df["retention"]) * p
+
+    # 과거 부족 비율 (실험 F): 그 대여소가 '전에 얼마나 자주' 부족했나
+    #   short_rate_dow = 같은 요일만 본 과거 부족 비율
+    #   short_rate_all = 모든 날을 본 과거 부족 비율
+    # shift(1)로 오늘 정답은 빼고 그 전까지만 평균 낸다. D-1 정답은 D-1 10시에 확정되므로
+    # 전날 18시 예측에 써도 누수가 아니다. 과거 기록이 2일 미만이면 결측.
+    s = df.sort_values("date")
+    for name, keys in [("short_rate_dow", ["station_id", "dow"]),
+                       ("short_rate_all", ["station_id"])]:
+        df[name] = s.groupby(keys)["y"].transform(
+            lambda x: x.shift(1).expanding(min_periods=2).mean())
     return df
 
 

@@ -4,6 +4,9 @@
   실험 A: 기본 변수 (달력, 대여소, 과거 이력)
   실험 B: A + 기상예보                    → 날씨 효과
   실험 C: B + 출근 수요 유지율             → 핵심 아이디어의 추가 효과 (retention 컬럼이 있을 때만)
+  실험 D: C + 유지율×강수확률 상호작용      → 개선 없음 (트리가 이미 상호작용을 학습)
+  실험 F: C + 과거 부족 비율 (요일별·전체)   → 최종 모델. 검증(2024) 점수로 판단
+          (E는 팀원의 고정 통계 모델 extension_model/ 이 쓰는 이름이라 건너뜀)
 
   모델: 로지스틱 회귀, 랜덤 포레스트, LightGBM
 
@@ -26,6 +29,7 @@ from lightgbm import LGBMClassifier
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import average_precision_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
@@ -45,7 +49,8 @@ FEAT_A = ["dow", "month", "is_weekend", "is_holiday", "docks",
 FEAT_B = FEAT_A + ["fcst_temp", "fcst_rain", "fcst_pop"]
 FEAT_C = FEAT_B + ["retention"]
 FEAT_D = FEAT_C + ["ret_x_pop", "drop_x_pop"]      # 유지율 × 강수확률 상호작용
-EXPERIMENTS = {"A": FEAT_A, "B": FEAT_B, "C": FEAT_C, "D": FEAT_D}
+FEAT_F = FEAT_C + ["short_rate_dow", "short_rate_all"]   # 과거 부족 비율 (D가 아니라 C에 추가)
+EXPERIMENTS = {"A": FEAT_A, "B": FEAT_B, "C": FEAT_C, "D": FEAT_D, "F": FEAT_F}
 
 
 def make_models():
@@ -94,18 +99,19 @@ def main():
             th = pick_threshold(v)                       # 임계값은 2024에서만 정한다
             row = evaluate(t, f"{exp} {name}", threshold=th)
             row["실험"] = exp
+            row["검증_PR-AUC"] = average_precision_score(v["y"], v["score"])   # 모델 선택은 이 값으로
             rows.append(row)
             preds[f"{exp}_{name}"] = t["score"].values
             joblib.dump({"model": model, "features": feats},
                         MODEL_DIR / f"{exp}_{name}.joblib")
-            print(f"  {name:<8} PR-AUC {row['PR-AUC']:.3f}  F1 {row['F1']:.3f}  "
+            print(f"  {name:<8} 검증 PR-AUC {row['검증_PR-AUC']:.3f}  평가 PR-AUC {row['PR-AUC']:.3f}  F1 {row['F1']:.3f}  "
                   f"Top50 R {row['Top50_Recall']:.3f}  P {row['Top50_Precision']:.3f}  (임계값 {th})")
 
     save(rows)
     preds.to_parquet(ROOT / config.PROCESSED / "pred_test.parquet", index=False)
 
     res = pd.read_csv(ROOT / config.OUTPUTS / "tables" / "results.csv", encoding="utf-8-sig")
-    cols = ["실험", "모델", "PR-AUC", "F1", "Recall", "Precision", "Top50_Recall", "Top50_Precision"]
+    cols = ["실험", "모델", "검증_PR-AUC", "PR-AUC", "F1", "Recall", "Precision", "Top50_Recall", "Top50_Precision"]
     print("\n전체 결과 (베이스라인 포함)")
     print(res[cols].round(3).to_string(index=False))
 
