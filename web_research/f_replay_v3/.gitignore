@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pytest_cache/
+inputs/*
+!inputs/README.txt
+validation_report.json
+*.joblib
+*.parquet
+.env

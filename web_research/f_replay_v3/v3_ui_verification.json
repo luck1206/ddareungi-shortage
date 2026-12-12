@@ -1,0 +1,63 @@
+{
+  "status": "PASS",
+  "scope": "Actual official model, previous independently decoded Parquet data in memory; v3 HTTP handler and inference; standard pyarrow load not executed",
+  "checks": {
+    "index": {
+      "status": 200,
+      "no_research_results": true
+    },
+    "evaluation_before_prediction": {
+      "status": 422,
+      "message": "해당 날짜의 F 모델 예측을 먼저 실행하세요."
+    },
+    "2025-07-16": {
+      "prediction_status": 200,
+      "evaluation_status": 200,
+      "labels_hidden": true,
+      "scored_count": 2781,
+      "max_score_difference": 1.1102230246251565e-16,
+      "top_hits": 33,
+      "top_count": 50,
+      "actual_positives": 425,
+      "daily_AP": 0.4088895822311444,
+      "daily_F1": 0.4332688588007737,
+      "TP": 224,
+      "FP": 385,
+      "FN": 201,
+      "TN": 1971
+    },
+    "2025-12-31": {
+      "prediction_status": 200,
+      "evaluation_status": 200,
+      "labels_hidden": true,
+      "scored_count": 2767,
+      "max_score_difference": 1.1102230246251565e-16,
+      "top_hits": 29,
+      "top_count": 50,
+      "actual_positives": 299,
+      "daily_AP": 0.3933675722977694,
+      "daily_F1": 0.43605359317904996,
+      "TP": 179,
+      "FP": 343,
+      "FN": 120,
+      "TN": 2125
+    },
+    "2025-01-02": {
+      "status": 422,
+      "message": "선택 날짜에 공식 평가 행이 없습니다."
+    },
+    "2026-01-01": {
+      "status": 422,
+      "message": "2025년 평가 날짜만 선택할 수 있습니다."
+    },
+    "research": {
+      "status": 200,
+      "metrics_rows": 17
+    }
+  },
+  "artifact_sha256": {
+    "F_LightGBM.joblib": "999dc1881261327bd53dbb88f1297cd42bfd0057a2af4a83a9f1af5b21e845b5",
+    "final_table.parquet": "707b71bbca5e7a6e4bde58ea2936a35b910eac808794ede47897455f6a186f15",
+    "pred_test.parquet": "802ef0daa98d7c1aabbbf0524989ef1808a119b17647e781793450b1f9ee9973"
+  }
+}
