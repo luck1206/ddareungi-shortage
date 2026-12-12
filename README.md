@@ -66,7 +66,7 @@ data/            (GitHub 제외) raw → interim → processed
 | 담당 | 역할 | 파일 |
 |---|---|---|
 | 송승현 | 예보 수집, 대여소 격자 변환, E 모델·웹 (브랜치 `extension-model-e`, `research-web-integration`) | src/fetch_forecast.py, make_forecast.py, forecast_team_check.py, make_station_grid.py, finalize_station_grid.py |
-| 황재환 | 대여·재고 데이터 가공, 부족 비율 분석 | src/src/main.py |
+| 황재환 | 대여·재고 가공, 부족 비율 분석 | src/main.py |
 | 임준호 | 결합, 유지율, 모델링, 평가, SHAP | src/build_table.py, make_retention.py, make_holidays.py, prepare_team_files.py, baseline.py, train.py, evaluate.py, shap_analysis.py |
 
 ## 작업 규칙
