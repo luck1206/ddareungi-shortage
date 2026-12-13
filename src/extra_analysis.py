@@ -12,6 +12,9 @@
   7. F에서 유지율만 뺀 모델과 비교 (검증·평가 성능 + 평가 날짜 부트스트랩 구간)
   8. 오류 분석: F 평가 예측을 자치구별·월별로 나눈 성능
   9. 연도별 빠진 날짜 (최종 표 기준)
+ 10. 누수 없앤 F + 하이퍼파라미터 탐색 + 시간 순서 교차검증 (2023~2024 안에서만 고르고, 2025는 마지막에 한 번)
+     - 전날 대여량 → 전전날 대여량, 유지율 → 전전날까지의 비 온 날로 계산한 값
+     - 확장 창 3겹: 23상→23하, 23→24상, 23~24상→24하 / 탐색 때는 학습 행 50% 표본
 
 실행: python -m src.extra_analysis            (전부, 지연 실험 포함 수 분)
       python -m src.extra_analysis --no-lag   (지연 실험 생략)
@@ -231,6 +234,73 @@ def missing_dates(f):
     return pd.DataFrame(rows)
 
 
+GRID = [dict(num_leaves=nl, learning_rate=lr, min_child_samples=mc)
+        for nl in (15, 31, 63) for lr in (0.05, 0.1) for mc in (20, 100)]
+OFFICIAL = dict(num_leaves=31, learning_rate=0.05, min_child_samples=20)
+
+
+def clean_table(f):
+    """18시 이후 정보를 뺀 피처: rent_d2(전전날 하루 대여량), retention_c(전전날까지 기준 유지율)."""
+    k = ["station_id", "date"]
+    prev = f[k + ["rent_d1"]].copy()
+    prev["date"] = prev["date"] + pd.Timedelta(days=1)
+    g = f.merge(prev.rename(columns={"rent_d1": "rent_d2"}), on=k, how="left")
+    # 행 D-1의 유지율은 D-1보다 앞선 평일(= D-2까지)만 쓴다 → 목표일 D에는 '하루 전 행'의 값을 붙인다
+    src = g[k + ["retention"]].rename(columns={"date": "key", "retention": "retention_c"}).sort_values("key")
+    look = g[k].copy()
+    look["key"] = look["date"] - pd.Timedelta(days=1)
+    look = pd.merge_asof(look.sort_values("key"), src, on="key", by="station_id", direction="backward")
+    g = g.merge(look[k + ["retention_c"]], on=k, how="left")
+    feats = [{"rent_d1": "rent_d2", "retention": "retention_c"}.get(c, c) for c in FEAT_F]
+    return g, feats
+
+
+def lgbm(params, seed=config.SEED):
+    return LGBMClassifier(n_estimators=300, is_unbalance=True, random_state=seed, verbose=-1, **params)
+
+
+def clean_tuned(f, frac=0.5):
+    g, feats = clean_table(f)
+    d = g["date"]
+    folds = [(d < "2023-07-01", (d >= "2023-07-01") & (d < "2024-01-01")),
+             (d < "2024-01-01", (d >= "2024-01-01") & (d < "2024-07-01")),
+             (d < "2024-07-01", (d >= "2024-07-01") & (d < "2025-01-01"))]
+    rows = []
+    for prm in GRID:
+        sc = []
+        for tr_m, va_m in folds:
+            tr = g[tr_m].sample(frac=frac, random_state=config.SEED)
+            va = g[va_m]
+            m = lgbm(prm).fit(tr[feats], tr["y"])
+            sc.append(ap(va["y"], m.predict_proba(va[feats])[:, 1]))
+        rows.append({**prm, "겹1": sc[0], "겹2": sc[1], "겹3": sc[2], "평균": float(np.mean(sc)),
+                     "공식 설정": prm == OFFICIAL})
+        print(f"  {prm} → {np.mean(sc):.4f}", flush=True)
+    cv = pd.DataFrame(rows).sort_values("평균", ascending=False)
+    best = {k: cv.iloc[0][k] for k in ("num_leaves", "learning_rate", "min_child_samples")}
+    best = {"num_leaves": int(best["num_leaves"]), "learning_rate": float(best["learning_rate"]),
+            "min_child_samples": int(best["min_child_samples"])}
+    print("  선택:", best, flush=True)
+
+    # 2025 평가: 아래 네 모델은 탐색 전에 정해 둔 것이며, 2025는 여기서 한 번만 본다
+    y23, y24, y25 = (g[d.dt.year == y] for y in (2023, 2024, 2025))
+    y2324 = g[d.dt.year <= 2024]
+    te = y25.copy()
+    out = []
+    for name, train, cols, prm in [("공식 F (누수 있음)", y23, FEAT_F, OFFICIAL),
+                                   ("깨끗한 F, 공식 설정", y23, feats, OFFICIAL),
+                                   ("깨끗한 F, 교차검증으로 고른 설정", y23, feats, best),
+                                   ("깨끗한 F, 고른 설정, 2023~24 학습", y2324, feats, best)]:
+        m = lgbm(prm).fit(train[cols], train["y"])
+        te["p"] = m.predict_proba(te[cols])[:, 1]
+        va = ap(y24["y"], m.predict_proba(y24[cols])[:, 1]) if train is y23 else np.nan
+        out.append({"모델": name, "설정": str(prm), "검증 PR-AUC (2024)": va,
+                    "평가 PR-AUC (2025)": ap(te["y"], te["p"]), "평가 Top50": top50_by_day(te, "p").mean()})
+        print(f"  {name}: {out[-1]['평가 PR-AUC (2025)']:.4f}", flush=True)
+    cv.to_csv(OUT / "extra_cv_grid.csv", index=False, encoding="utf-8-sig")
+    return pd.DataFrame(out)
+
+
 def main():
     ap_ = argparse.ArgumentParser()
     ap_.add_argument("--no-lag", action="store_true")
@@ -248,6 +318,7 @@ def main():
         jobs.append(("extra_lag_test", lambda: lag_experiment(f)))
         jobs.append(("extra_rent_leak", lambda: rent_leak(f)))
         jobs.append(("extra_no_retention", lambda: no_retention(f)))
+        jobs.append(("extra_clean_tuned", lambda: clean_tuned(f)))
     if args.only:
         jobs = [j for j in jobs if any(k in j[0] for k in args.only)]
     for name, job in jobs:

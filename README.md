@@ -27,6 +27,8 @@
 - 누수 점검: `docs/leakage_check.md`. 과거 부족 비율은 한 달 전 정답까지만 써도 성능이 유지돼 누수 없음.
   단, 전날 대여량(`rent_d1`)은 전날 **하루 전체** 합계라 예측 시점(18시) 이후 대여가 섞인 누수가 있다.
   전전날 값으로 바꾸면 2025 PR-AUC 0.447 → 0.446, Top50 0.538 → 0.534 (`outputs/tables/extra_rent_leak.csv`). 공식 결과는 누수가 있는 채로 둠.
+- 누수 없앤 F (전전날 대여량, 전전날까지 기준 유지율) + 하이퍼파라미터 12개 조합 × 확장 창 교차검증 3겹: 공식 설정이 12개 중 3위(평균 PR-AUC 0.4172 vs 최고 0.4176).
+  2025 평가 PR-AUC 0.444(공식 설정) / 0.446(고른 설정) / 0.451(고른 설정, 2023~24 학습) (`outputs/tables/extra_cv_grid.csv`, `extra_clean_tuned.csv`)
 - 보충 분석 (평일 분할, 07시 필터, 유지율 3분위, 부트스트랩, 지연 실험, 누수 점검, 유지율 제거, 자치구·월별 오류, 빠진 날짜): `python -m src.extra_analysis` → `outputs/tables/extra_*.csv`
 - 해석: `outputs/figures/shap_*_F_LightGBM.png`, 우선순위표 `outputs/tables/priority_F_LightGBM_*.csv`
 
