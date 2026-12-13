@@ -24,7 +24,10 @@
 
 - 전체 결과 (로지스틱 회귀·랜덤 포레스트 포함): `outputs/tables/results.csv`
 - 최종 모델은 2024 검증 PR-AUC로 선택했다 (F 0.447, C 0.343).
-- 누수 점검: `docs/leakage_check.md` (과거 부족 비율은 한 달 전 정답까지만 써도 성능 유지 → 누수 없음)
+- 누수 점검: `docs/leakage_check.md`. 과거 부족 비율은 한 달 전 정답까지만 써도 성능이 유지돼 누수 없음.
+  단, 전날 대여량(`rent_d1`)은 전날 **하루 전체** 합계라 예측 시점(18시) 이후 대여가 섞인 누수가 있다.
+  전전날 값으로 바꾸면 2025 PR-AUC 0.447 → 0.446, Top50 0.538 → 0.534 (`outputs/tables/extra_rent_leak.csv`). 공식 결과는 누수가 있는 채로 둠.
+- 보충 분석 (평일 분할, 07시 필터, 유지율 3분위, 부트스트랩, 지연 실험, 누수 점검, 유지율 제거, 자치구·월별 오류, 빠진 날짜): `python -m src.extra_analysis` → `outputs/tables/extra_*.csv`
 - 해석: `outputs/figures/shap_*_F_LightGBM.png`, 우선순위표 `outputs/tables/priority_F_LightGBM_*.csv`
 
 ## 데이터
@@ -42,6 +45,8 @@
 
 ## 실행 순서 (저장소 루트에서)
 ```
+# (팀원 2) 정답·과거 이력 원본 생성: python src/main.py --output <폴더> [--daily-rentals <일별 대여 파일>]
+#   → prepare_team_files가 읽는 target/history_features CSV. 팀 공유 드라이브에 결과가 있으면 생략 가능
 python -m src.make_holidays          # 공휴일 → data/interim/holidays.parquet
 python -m src.prepare_team_files     # 팀원 원본 → interim (정답, 과거 이력, 예보 집계)
 python -m src.make_retention         # 유지율 → data/interim/retention.parquet
@@ -49,6 +54,7 @@ python -m src.build_table            # 결합 → data/processed/final_table.par
 python -m src.baseline               # 베이스라인 B0, B1
 python -m src.train                  # 실험 A~F × 모델 3개 → outputs/tables/results.csv
 python -m src.shap_analysis          # SHAP 그림, 우선순위표
+python -m src.extra_analysis         # 보충 분석 → outputs/tables/extra_*.csv
 ```
 예보 수집은 `src/fetch_forecast.py`, `src/make_forecast.py`, 대여소 격자 변환은 `src/make_station_grid.py`, `src/finalize_station_grid.py` (API 키는 `.env`, 예시는 `.env.example`).
 한글이 깨지면 `python -X utf8 -m ...`로 실행한다.

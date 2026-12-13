@@ -42,7 +42,7 @@
 | holidays.parquet | 75 | 2022-01-01 ~ 2025-12-25 | — | `date, is_holiday, holiday_name, source` |
 | retention.parquet | 2,848,940 | 2023-01-01 ~ 2025-12-31 | 2,934 | `station_id, date, retention, rain_days` |
 
-- 예보: `base_time`이 전부 1700 (결측 238행, 0.64%). 07·08·09시 값으로 기온은 평균, 강수량은 합, 강수확률은 최댓값 (`src/prepare_team_files.py`)
+- 예보: `base_time`이 전부 1700 (결측 238행, 0.64%). 07·08·09·10시 값으로 기온은 평균, 강수량은 합, 강수확률은 최댓값 (`src/prepare_team_files.py`)
 - 유지율: 결측 2.3%, 범위 0.185 ~ 0.805, 중앙값 0.449
 
 ## 3. 최종 표 (`data/processed/final_table.parquet`)

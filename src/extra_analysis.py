@@ -9,6 +9,9 @@
      (2023 학습 40만 행 표본, 2024 검증, LightGBM 공식 설정)
   6. 전날 대여량 누수 점검: rent_d1(전날 하루 전체, 18시 이후 포함)을 D-2로 바꾸거나 뺐을 때
      F LightGBM의 2025 평가 성능 (2023 전체 학습, 공식 설정)
+  7. F에서 유지율만 뺀 모델과 비교 (검증·평가 성능 + 평가 날짜 부트스트랩 구간)
+  8. 오류 분석: F 평가 예측을 자치구별·월별로 나눈 성능
+  9. 연도별 빠진 날짜 (최종 표 기준)
 
 실행: python -m src.extra_analysis            (전부, 지연 실험 포함 수 분)
       python -m src.extra_analysis --no-lag   (지연 실험 생략)
@@ -174,6 +177,60 @@ def rent_leak(f):
     return pd.DataFrame(rows)
 
 
+def fit_lgbm(train, feats):
+    m = LGBMClassifier(n_estimators=300, learning_rate=0.05, num_leaves=31,
+                       is_unbalance=True, random_state=config.SEED, verbose=-1)
+    return m.fit(train[feats], train["y"])
+
+
+def no_retention(f, n_boot=200, seed=config.SEED):
+    tr, va, te = (f[f["date"].dt.year == y] for y in (2023, 2024, 2025))
+    feats_wo = [c for c in FEAT_F if c != "retention"]
+    te = te.copy()
+    rows = []
+    for name, feats, col in [("F (공식 피처 15개)", FEAT_F, "p_f"), ("F − 유지율 (14개)", feats_wo, "p_wo")]:
+        m = fit_lgbm(tr, feats)
+        te[col] = m.predict_proba(te[feats])[:, 1]
+        rows.append({"모델": name, "검증 PR-AUC": ap(va["y"], m.predict_proba(va[feats])[:, 1]),
+                     "평가 PR-AUC": ap(te["y"], te[col]), "평가 Top50": top50_by_day(te, col).mean()})
+    dates = np.sort(te["date"].unique())
+    idx = [np.where(te["date"].values == d)[0] for d in dates]
+    y, a, b = te["y"].values, te["p_f"].values, te["p_wo"].values
+    rng = np.random.default_rng(seed)
+    diff = []
+    for _ in range(n_boot):
+        ii = np.concatenate([idx[j] for j in rng.integers(0, len(dates), len(dates))])
+        diff.append(ap(y[ii], a[ii]) - ap(y[ii], b[ii]))
+    lo, hi = np.percentile(diff, [2.5, 97.5])
+    rows.append({"모델": f"차이 (F − 유지율 뺀 F) 평가 PR-AUC 95% 구간 [{lo:.4f}, {hi:.4f}]"})
+    return pd.DataFrame(rows)
+
+
+def error_analysis(f, p):
+    d = p.merge(f[["station_id", "date", "gu"]], on=["station_id", "date"], how="left")
+    d["월"] = d["date"].dt.month
+    rows = []
+    for by in ["gu", "월"]:
+        for k, g in d.groupby(by):
+            if g["y"].sum() == 0:
+                continue
+            rows.append({"구분": "자치구" if by == "gu" else "월", "값": k, "행 수": len(g),
+                         "부족 비율": g["y"].mean(), "F PR-AUC": ap(g["y"], g[F]),
+                         "B0 PR-AUC": ap(g["y"], g["B0"])})
+    return pd.DataFrame(rows)
+
+
+def missing_dates(f):
+    have = set(f["date"].dt.normalize().unique())
+    rows = []
+    for y in (2023, 2024, 2025):
+        days = pd.date_range(f"{y}-01-01", f"{y}-12-31")
+        miss = [d for d in days if d not in have]
+        rows.append({"연도": y, "있는 날": len(days) - len(miss), "빠진 날": len(miss),
+                     "빠진 날짜": ", ".join(d.strftime("%m/%d") for d in miss)})
+    return pd.DataFrame(rows)
+
+
 def main():
     ap_ = argparse.ArgumentParser()
     ap_.add_argument("--no-lag", action="store_true")
@@ -184,10 +241,13 @@ def main():
     jobs = [("extra_weekday_split", lambda: split_weekday(p)),
             ("extra_stock07_filter", lambda: filter_stock07(p)),
             ("extra_retention_tertile", lambda: tertile(f)),
-            ("extra_bootstrap_ci", lambda: bootstrap(p, args.n_boot))]
+            ("extra_bootstrap_ci", lambda: bootstrap(p, args.n_boot)),
+            ("extra_error_by_group", lambda: error_analysis(f, p)),
+            ("extra_missing_dates", lambda: missing_dates(f))]
     if not args.no_lag:
         jobs.append(("extra_lag_test", lambda: lag_experiment(f)))
         jobs.append(("extra_rent_leak", lambda: rent_leak(f)))
+        jobs.append(("extra_no_retention", lambda: no_retention(f)))
     if args.only:
         jobs = [j for j in jobs if any(k in j[0] for k in args.only)]
     for name, job in jobs:
