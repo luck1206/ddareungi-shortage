@@ -21,6 +21,7 @@
  14. F 안에서 LightGBM − 랜덤 포레스트, LightGBM − 로지스틱 차이의 날짜 부트스트랩 구간
  15. 검증(2024) Top50 정밀도로 F의 세 모델을 골랐을 때 선택이 바뀌는지
  16. 기준1(07시 상태와 관계없이 08~10시에 한 번이라도 2대 이하)로 F와 B0 예측을 다시 채점 (재학습 없음)
+     B0는 기준2 이력과 기준1 이력 두 가지
  17. 재고 + 과거 부족 비율 3피처를 LightGBM으로 (11의 로지스틱과 비교해 피처·알고리즘 효과 분리)
 
 실행: python -m src.extra_analysis            (전부, 지연 실험 포함 수 분)
@@ -401,14 +402,18 @@ def select_by_top50(f, p):
     return pd.DataFrame(rows)
 
 
-def base1_score(p):
+def base1_score(f, p):
     t = pd.read_parquet(INTERIM / "target.parquet", columns=["station_id", "date", "y_base1"])
     t["date"] = pd.to_datetime(t["date"])
-    d = p.merge(t, on=["station_id", "date"], how="left").dropna(subset=["y_base1"])
+    # 기준1 이력으로 만든 B0: 대여소별 어제까지의 기준1 부족 비율 (B0와 같은 방식)
+    s = f[["station_id", "date"]].merge(t, on=["station_id", "date"], how="left").sort_values("date")
+    s["B0_base1"] = s.groupby("station_id")["y_base1"].transform(lambda x: x.shift(1).expanding().mean())
+    d = p.merge(s, on=["station_id", "date"], how="left").dropna(subset=["y_base1"])
+    d["B0_base1"] = d["B0_base1"].fillna(0)
     rows = []
     for lab, ycol in [("기준2 (공식 정답)", "y"), ("기준1 (이미 빈 곳 포함)", "y_base1")]:
         g = d.assign(y=d[ycol])
-        for name, col in [("F LightGBM", F), ("B0", "B0")]:
+        for name, col in [("F LightGBM", F), ("B0 (기준2 이력)", "B0"), ("B0 (기준1 이력)", "B0_base1")]:
             rows.append({"정답": lab, "모델": name, "부족 비율": g["y"].mean(),
                          "PR-AUC": ap(g["y"], g[col]), "Top50 정밀도": top50_by_day(g, col).mean()})
     return pd.DataFrame(rows)
@@ -440,7 +445,7 @@ def main():
             ("extra_missing_dates", lambda: missing_dates(f)),
             ("extra_daily_dist", lambda: daily_dist(p)),
             ("extra_model_ci", lambda: model_ci(p, args.n_boot)),
-            ("extra_base1_score", lambda: base1_score(p))]
+            ("extra_base1_score", lambda: base1_score(f, p))]
     if not args.no_lag:
         jobs.append(("extra_lag_test", lambda: lag_experiment(f)))
         jobs.append(("extra_rent_leak", lambda: rent_leak(f)))
