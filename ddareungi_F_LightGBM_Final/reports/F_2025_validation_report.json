@@ -1,0 +1,114 @@
+{
+  "rows": 994511,
+  "days": 358,
+  "max_score_difference": 2.220446049250313e-16,
+  "TP": 67995,
+  "FP": 112009,
+  "FN": 46521,
+  "TN": 767986,
+  "PR-AUC": 0.4466355389284274,
+  "F1": 0.4617343474127394,
+  "Precision": 0.37774160574209464,
+  "Recall": 0.5937598239547313,
+  "Top50_Precision": 0.5381564245810055,
+  "Top50_Recall": 0.08413710432310524,
+  "reference_commit": "2e67521ad08ed7a6a7abdbc3b6e8a9b19aa70075",
+  "artifact_sha256": {
+    "F_LightGBM.joblib": "999dc1881261327bd53dbb88f1297cd42bfd0057a2af4a83a9f1af5b21e845b5",
+    "final_table.parquet": "707b71bbca5e7a6e4bde58ea2936a35b910eac808794ede47897455f6a186f15",
+    "pred_test.parquet": "802ef0daa98d7c1aabbbf0524989ef1808a119b17647e781793450b1f9ee9973"
+  },
+  "status": "PASS",
+  "verification_scope": "Official uploaded artifacts; original v2 f_replay.Replay and verify_year methods, with independent Snappy/Thrift Parquet decoding because pyarrow was unavailable.",
+  "missing_evaluation_dates": [
+    "2025-01-02",
+    "2025-01-09",
+    "2025-01-10",
+    "2025-09-02",
+    "2025-10-02",
+    "2025-11-02",
+    "2025-12-02"
+  ],
+  "evaluation_rows_matched": 994511,
+  "score_mismatches_above_tolerance": 0,
+  "classification_mismatches": 0,
+  "score_absolute_tolerance": 1e-10,
+  "daily_checks": [
+    {
+      "mode": "replay",
+      "model": "F_LightGBM",
+      "date": "2025-07-16",
+      "cutoff_kst": "2025-07-15 18:00",
+      "threshold": 0.65,
+      "scored_count": 2781,
+      "top_count": 50,
+      "top_hits": 33,
+      "actual_positives": 425,
+      "reference_match": true,
+      "max_score_difference": 1.1102230246251565e-16,
+      "missing_input_rows": 66,
+      "reference_commit": "2e67521ad08ed7a6a7abdbc3b6e8a9b19aa70075"
+    },
+    {
+      "mode": "replay",
+      "model": "F_LightGBM",
+      "date": "2025-12-31",
+      "cutoff_kst": "2025-12-30 18:00",
+      "threshold": 0.65,
+      "scored_count": 2767,
+      "top_count": 50,
+      "top_hits": 29,
+      "actual_positives": 299,
+      "reference_match": true,
+      "max_score_difference": 1.1102230246251565e-16,
+      "missing_input_rows": 70,
+      "reference_commit": "2e67521ad08ed7a6a7abdbc3b6e8a9b19aa70075"
+    }
+  ],
+  "http_handler_checks": {
+    "index.html": {
+      "status": 200,
+      "bytes": 9206,
+      "F_header": true
+    },
+    "api/index": {
+      "status": 200,
+      "bytes": 8584
+    },
+    "api/day?date=2025-07-16": {
+      "status": 200,
+      "bytes": 2990739,
+      "scored_count": 2781,
+      "top_hits": 33,
+      "reference_match": true,
+      "max_score_difference": 1.1102230246251565e-16
+    },
+    "api/day?date=2025-12-31": {
+      "status": 200,
+      "bytes": 2966871,
+      "scored_count": 2767,
+      "top_hits": 29,
+      "reference_match": true,
+      "max_score_difference": 1.1102230246251565e-16
+    },
+    "api/day?date=2025-01-02": {
+      "status": 422,
+      "message": "{\"message\": \"선택 날짜에 공식 평가 행이 없습니다.\"}"
+    }
+  },
+  "environment": {
+    "python": "3.13.5",
+    "lightgbm": "4.6.0",
+    "scikit-learn": "1.8.0",
+    "pandas": "2.2.3",
+    "numpy": "2.3.5",
+    "serialized_LabelEncoder_sklearn": "1.6.1",
+    "inference_n_jobs": 2
+  },
+  "limitations": [
+    "Standard pyarrow loader and Windows launcher were not executed here; Parquet data was decoded independently from actual bytes, then passed to the existing v2 replay code.",
+    "HTTP handler checked with verified in-memory replay injected; no actual browser rendering verified this turn.",
+    "scikit-learn version warning: serialized LabelEncoder 1.6.1, validation environment 1.8.0.",
+    "No retraining; no replacement model."
+  ]
+}

@@ -1,0 +1,198 @@
+{
+  "scope": "F v4: same official model/data; original 994511-row F validation retained, three dates re-inferred now; B0 evaluated anew on all 994511 rows",
+  "B0_2025": {
+    "PR-AUC": 0.29431537951102876,
+    "F1": 0.3629881154499151,
+    "Precision": 0.2836045277679519,
+    "Recall": 0.5040867651681861,
+    "Top50_Precision": 0.45050279329608933,
+    "Top50_Recall": 0.061589912041220406,
+    "matrix": [
+      [
+        734177,
+        145818
+      ],
+      [
+        56790,
+        57726
+      ]
+    ]
+  },
+  "daily": {
+    "2025-12-08": {
+      "rows": 2797,
+      "named": 2740,
+      "actual": 427,
+      "max_error": 1.1102230246251565e-16,
+      "F_AP": 0.5769442466105384,
+      "B0_AP": 0.48315294939125086,
+      "k_hits": {
+        "10": {
+          "F": 9,
+          "B0": 9
+        },
+        "30": {
+          "F": 27,
+          "B0": 25
+        },
+        "50": {
+          "F": 42,
+          "B0": 37
+        },
+        "100": {
+          "F": 76,
+          "B0": 63
+        },
+        "200": {
+          "F": 135,
+          "B0": 114
+        }
+      },
+      "first": [
+        [
+          "5882",
+          "휴젠느"
+        ],
+        [
+          "573",
+          "구의문주차장 앞"
+        ],
+        [
+          "3549",
+          "건영아파트 앞"
+        ],
+        [
+          "3566",
+          "우성4차아파트"
+        ],
+        [
+          "3542",
+          "래미안 구의파크 스위트"
+        ]
+      ]
+    },
+    "2025-12-10": {
+      "rows": 2797,
+      "named": 2740,
+      "actual": 417,
+      "max_error": 1.1102230246251565e-16,
+      "F_AP": 0.5306555817209144,
+      "B0_AP": 0.47872760732382547,
+      "k_hits": {
+        "10": {
+          "F": 9,
+          "B0": 9
+        },
+        "30": {
+          "F": 24,
+          "B0": 25
+        },
+        "50": {
+          "F": 38,
+          "B0": 35
+        },
+        "100": {
+          "F": 65,
+          "B0": 65
+        },
+        "200": {
+          "F": 121,
+          "B0": 113
+        }
+      },
+      "first": [
+        [
+          "5882",
+          "휴젠느"
+        ],
+        [
+          "3549",
+          "건영아파트 앞"
+        ],
+        [
+          "560",
+          "비전교회 앞"
+        ],
+        [
+          "573",
+          "구의문주차장 앞"
+        ],
+        [
+          "3864",
+          "광진소방서 앞"
+        ]
+      ]
+    },
+    "2025-07-16": {
+      "rows": 2781,
+      "named": 2762,
+      "actual": 425,
+      "max_error": 1.1102230246251565e-16,
+      "F_AP": 0.4088895822311444,
+      "B0_AP": 0.4078599637267747,
+      "k_hits": {
+        "10": {
+          "F": 8,
+          "B0": 7
+        },
+        "30": {
+          "F": 21,
+          "B0": 21
+        },
+        "50": {
+          "F": 33,
+          "B0": 32
+        },
+        "100": {
+          "F": 56,
+          "B0": 59
+        },
+        "200": {
+          "F": 100,
+          "B0": 97
+        }
+      },
+      "first": [
+        [
+          "573",
+          "구의문주차장 앞"
+        ],
+        [
+          "560",
+          "비전교회 앞"
+        ],
+        [
+          "3549",
+          "건영아파트 앞"
+        ],
+        [
+          "2701",
+          "마곡나루역 5번출구 뒤편"
+        ],
+        [
+          "5882",
+          "휴젠느"
+        ]
+      ]
+    }
+  },
+  "B0_expected": {
+    "PR-AUC": 0.2943153795110287,
+    "F1": 0.3629881154499151,
+    "Precision": 0.2836045277679519,
+    "Recall": 0.5040867651681861,
+    "Top50_Precision": 0.4505027932960893,
+    "Top50_Recall": 0.0615899120412204
+  },
+  "artifact_sha256": {
+    "F_LightGBM.joblib": "999dc1881261327bd53dbb88f1297cd42bfd0057a2af4a83a9f1af5b21e845b5",
+    "final_table.parquet": "707b71bbca5e7a6e4bde58ea2936a35b910eac808794ede47897455f6a186f15",
+    "pred_test.parquet": "802ef0daa98d7c1aabbbf0524989ef1808a119b17647e781793450b1f9ee9973"
+  },
+  "name_source": "Existing team ddareungi_E_D_web_VSCode(3).zip: extension_run/fixed_stats.csv, metadata_snapshot=2025-06, 2763 unique station IDs. Metadata provenance per prior team README; original official XLSX not independently reread. ID, district, and approx <=50m coordinate distance required. Display only.",
+  "limitations": [
+    "Parquet read via prior independent decoder; pyarrow standard load and Windows execution not re-tested here.",
+    "Browser UI tested using injected actual F and B0 day API payloads; external map tiles and network not tested.",
+    "Original F full-year inference was previously verified; current turn actual daily F reruns three dates only."
+  ]
+}

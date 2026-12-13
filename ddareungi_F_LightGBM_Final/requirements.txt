@@ -1,0 +1,7 @@
+# Windows에서 정상 실행을 확인한 버전으로 유지 (2026-12-13)
+numpy==1.26.4
+pandas==2.3.3
+joblib==1.6.0
+scikit-learn==1.6.1
+lightgbm==4.6.0
+pyarrow==14.0.1
