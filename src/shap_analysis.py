@@ -46,7 +46,7 @@ TOP_K = 50          # 우선순위표에 넣을 대여소 수
 # 그림·표에 쓸 한글 이름
 LABEL = {
     "dow": "요일", "month": "월", "is_weekend": "주말", "is_holiday": "공휴일",
-    "docks": "거치대 수", "rent_d1": "전날 출근 대여", "rent_d7": "7일 전 출근 대여",
+    "docks": "거치대 수", "rent_d1": "전날 하루 대여량", "rent_d7": "7일 전 하루 대여량",
     "y_d7": "7일 전 부족", "stock17_d1": "전날 17시 재고",
     "fcst_temp": "예보 기온", "fcst_rain": "예보 강수량", "fcst_pop": "예보 강수확률",
     "retention": "출근 수요 유지율",

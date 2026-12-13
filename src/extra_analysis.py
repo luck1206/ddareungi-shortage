@@ -15,6 +15,11 @@
  10. 누수 없앤 F + 하이퍼파라미터 탐색 + 시간 순서 교차검증 (2023~2024 안에서만 고르고, 2025는 마지막에 한 번)
      - 전날 대여량 → 전전날 대여량, 유지율 → 전전날까지의 비 온 날로 계산한 값
      - 확장 창 3겹: 23상→23하, 23→24상, 23~24상→24하 / 탐색 때는 학습 행 50% 표본
+ 11. 단순 기준선: 전날 17시 재고만 / 재고 + 과거 부족 비율만 쓴 로지스틱 (2023 학습, 2025 평가)
+ 12. F에서 날씨 예보 3개를 뺀 모델과 비교 (+ 평가 날짜 부트스트랩 구간)
+ 13. 일별 분포: 358일 각각의 Top50 정밀도·PR-AUC에서 F가 B0보다 나은 날의 비율과 차이 분포
+ 14. F 안에서 LightGBM − 랜덤 포레스트, LightGBM − 로지스틱 차이의 날짜 부트스트랩 구간
+ 15. 검증(2024) Top50 정밀도로 F의 세 모델을 골랐을 때 선택이 바뀌는지
 
 실행: python -m src.extra_analysis            (전부, 지연 실험 포함 수 분)
       python -m src.extra_analysis --no-lag   (지연 실험 생략)
@@ -33,7 +38,7 @@ from lightgbm import LGBMClassifier
 from sklearn.metrics import average_precision_score as ap
 
 import config
-from src.train import FEAT_C, FEAT_F
+from src.train import FEAT_C, FEAT_F, make_models
 
 ROOT = Path(__file__).resolve().parents[1]
 PROC = ROOT / "data" / "processed"
@@ -301,6 +306,99 @@ def clean_tuned(f, frac=0.5):
     return pd.DataFrame(out)
 
 
+def boot_diff(te, a, b, n=300, seed=config.SEED):
+    """평가 날짜를 다시 뽑아 (PR-AUC 차이, Top50 차이)의 95% 구간."""
+    dates = np.sort(te["date"].unique())
+    idx = [np.where(te["date"].values == d)[0] for d in dates]
+    y, sa, sb = te["y"].values, te[a].values, te[b].values
+    ta, tb = top50_by_day(te, a).reindex(dates).values, top50_by_day(te, b).reindex(dates).values
+    rng = np.random.default_rng(seed)
+    v = []
+    for _ in range(n):
+        k = rng.integers(0, len(dates), len(dates))
+        ii = np.concatenate([idx[j] for j in k])
+        v.append((ap(y[ii], sa[ii]) - ap(y[ii], sb[ii]), ta[k].mean() - tb[k].mean()))
+    lo, hi = np.percentile(np.array(v), [2.5, 97.5], axis=0)
+    return lo, hi
+
+
+def simple_baseline(f, p):
+    from sklearn.impute import SimpleImputer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+    tr, va, te = (f[f["date"].dt.year == y] for y in (2023, 2024, 2025))
+    te = te[["station_id", "date", "y"] + FEAT_F].copy()
+    rows = []
+    for name, feats in [("전날 17시 재고만 (로지스틱)", ["stock17_d1"]),
+                        ("재고 + 과거 부족 비율 (로지스틱)", ["stock17_d1", "short_rate_dow", "short_rate_all"])]:
+        m = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(),
+                          LogisticRegression(class_weight="balanced", max_iter=1000)).fit(tr[feats], tr["y"])
+        te["s"] = m.predict_proba(te[feats])[:, 1]
+        rows.append({"모델": name, "피처 수": len(feats), "검증 PR-AUC": ap(va["y"], m.predict_proba(va[feats])[:, 1]),
+                     "평가 PR-AUC": ap(te["y"], te["s"]), "평가 Top50": top50_by_day(te, "s").mean()})
+        print(f"  {name}: {rows[-1]['평가 PR-AUC']:.4f}", flush=True)
+    for name, col in [("B0 과거 부족 빈도", "B0"), ("F LightGBM (공식)", F)]:
+        rows.append({"모델": name, "피처 수": 15 if col == F else 1, "평가 PR-AUC": ap(p["y"], p[col]),
+                     "평가 Top50": top50_by_day(p, col).mean()})
+    return pd.DataFrame(rows)
+
+
+def no_forecast(f, n_boot=300):
+    tr, va, te = (f[f["date"].dt.year == y] for y in (2023, 2024, 2025))
+    te = te[["station_id", "date", "y"] + FEAT_F].copy()
+    wo = [c for c in FEAT_F if not c.startswith("fcst_")]
+    rows = []
+    for name, feats, col in [("F (공식 피처 15개)", FEAT_F, "p_f"), ("F − 예보 (12개)", wo, "p_wo")]:
+        m = fit_lgbm(tr, feats)
+        te[col] = m.predict_proba(te[feats])[:, 1]
+        rows.append({"모델": name, "검증 PR-AUC": ap(va["y"], m.predict_proba(va[feats])[:, 1]),
+                     "평가 PR-AUC": ap(te["y"], te[col]), "평가 Top50": top50_by_day(te, col).mean()})
+        print(f"  {name}: {rows[-1]['평가 PR-AUC']:.4f}", flush=True)
+    lo, hi = boot_diff(te, "p_f", "p_wo", n_boot)
+    rows.append({"모델": f"차이 (F − 예보 뺀 F) 95% 구간: PR-AUC [{lo[0]:.4f}, {hi[0]:.4f}], Top50 [{lo[1]:.4f}, {hi[1]:.4f}]"})
+    return pd.DataFrame(rows)
+
+
+def daily_dist(p):
+    t_f, t_b = top50_by_day(p, F), top50_by_day(p, "B0")
+    ap_day = p.groupby("date").apply(lambda g: pd.Series(
+        {"F": ap(g["y"], g[F]), "B0": ap(g["y"], g["B0"])} if g["y"].sum() > 0 else {"F": np.nan, "B0": np.nan}))
+    rows = []
+    for name, d in [("Top50 정밀도", t_f - t_b), ("PR-AUC (그날만)", (ap_day["F"] - ap_day["B0"]).dropna())]:
+        q = d.quantile([0.1, 0.25, 0.5, 0.75, 0.9])
+        rows.append({"지표": name, "날수": len(d), "F가 나은 날": (d > 0).mean(), "같은 날": (d == 0).mean(),
+                     "B0가 나은 날": (d < 0).mean(), "차이 평균": d.mean(), "10%": q[0.1], "25%": q[0.25],
+                     "중앙값": q[0.5], "75%": q[0.75], "90%": q[0.9], "최소": d.min(), "최대": d.max()})
+    day = pd.DataFrame({"F_Top50": t_f, "B0_Top50": t_b, "F_PR-AUC": ap_day["F"], "B0_PR-AUC": ap_day["B0"]})
+    day.to_csv(OUT / "extra_daily_by_date.csv", encoding="utf-8-sig")
+    return pd.DataFrame(rows)
+
+
+def model_ci(p, n=300):
+    rows = []
+    for a, b in [(F, "F_랜덤포레스트"), (F, "F_로지스틱")]:
+        lo, hi = boot_diff(p, a, b, n)
+        rows.append({"비교": f"{a} − {b}", "PR-AUC 차이": ap(p["y"], p[a]) - ap(p["y"], p[b]),
+                     "PR-AUC 하한": lo[0], "PR-AUC 상한": hi[0],
+                     "Top50 차이": top50_by_day(p, a).mean() - top50_by_day(p, b).mean(),
+                     "Top50 하한": lo[1], "Top50 상한": hi[1], "반복": n})
+    return pd.DataFrame(rows)
+
+
+def select_by_top50(f, p):
+    tr, va = f[f["date"].dt.year == 2023], f[f["date"].dt.year == 2024]
+    va = va[["station_id", "date", "y"] + FEAT_F].copy()
+    rows = []
+    for name, m in make_models().items():
+        m.fit(tr[FEAT_F], tr["y"])
+        va["s"] = m.predict_proba(va[FEAT_F])[:, 1]
+        rows.append({"모델": f"F {name}", "검증 PR-AUC": ap(va["y"], va["s"]), "검증 Top50": top50_by_day(va, "s").mean(),
+                     "평가 PR-AUC": ap(p["y"], p[f"F_{name}"]), "평가 Top50": top50_by_day(p, f"F_{name}").mean()})
+        print(f"  {name}: 검증 Top50 {rows[-1]['검증 Top50']:.4f}", flush=True)
+    return pd.DataFrame(rows)
+
+
 def main():
     ap_ = argparse.ArgumentParser()
     ap_.add_argument("--no-lag", action="store_true")
@@ -313,12 +411,17 @@ def main():
             ("extra_retention_tertile", lambda: tertile(f)),
             ("extra_bootstrap_ci", lambda: bootstrap(p, args.n_boot)),
             ("extra_error_by_group", lambda: error_analysis(f, p)),
-            ("extra_missing_dates", lambda: missing_dates(f))]
+            ("extra_missing_dates", lambda: missing_dates(f)),
+            ("extra_daily_dist", lambda: daily_dist(p)),
+            ("extra_model_ci", lambda: model_ci(p, args.n_boot))]
     if not args.no_lag:
         jobs.append(("extra_lag_test", lambda: lag_experiment(f)))
         jobs.append(("extra_rent_leak", lambda: rent_leak(f)))
         jobs.append(("extra_no_retention", lambda: no_retention(f)))
         jobs.append(("extra_clean_tuned", lambda: clean_tuned(f)))
+        jobs.append(("extra_simple_baseline", lambda: simple_baseline(f, p)))
+        jobs.append(("extra_no_forecast", lambda: no_forecast(f, args.n_boot)))
+        jobs.append(("extra_select_top50", lambda: select_by_top50(f, p)))
     if args.only:
         jobs = [j for j in jobs if any(k in j[0] for k in args.only)]
     for name, job in jobs:
