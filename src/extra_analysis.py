@@ -20,6 +20,8 @@
  13. 일별 분포: 358일 각각의 Top50 정밀도·PR-AUC에서 F가 B0보다 나은 날의 비율과 차이 분포
  14. F 안에서 LightGBM − 랜덤 포레스트, LightGBM − 로지스틱 차이의 날짜 부트스트랩 구간
  15. 검증(2024) Top50 정밀도로 F의 세 모델을 골랐을 때 선택이 바뀌는지
+ 16. 기준1(07시 상태와 관계없이 08~10시에 한 번이라도 2대 이하)로 F와 B0 예측을 다시 채점 (재학습 없음)
+ 17. 재고 + 과거 부족 비율 3피처를 LightGBM으로 (11의 로지스틱과 비교해 피처·알고리즘 효과 분리)
 
 실행: python -m src.extra_analysis            (전부, 지연 실험 포함 수 분)
       python -m src.extra_analysis --no-lag   (지연 실험 생략)
@@ -399,6 +401,30 @@ def select_by_top50(f, p):
     return pd.DataFrame(rows)
 
 
+def base1_score(p):
+    t = pd.read_parquet(INTERIM / "target.parquet", columns=["station_id", "date", "y_base1"])
+    t["date"] = pd.to_datetime(t["date"])
+    d = p.merge(t, on=["station_id", "date"], how="left").dropna(subset=["y_base1"])
+    rows = []
+    for lab, ycol in [("기준2 (공식 정답)", "y"), ("기준1 (이미 빈 곳 포함)", "y_base1")]:
+        g = d.assign(y=d[ycol])
+        for name, col in [("F LightGBM", F), ("B0", "B0")]:
+            rows.append({"정답": lab, "모델": name, "부족 비율": g["y"].mean(),
+                         "PR-AUC": ap(g["y"], g[col]), "Top50 정밀도": top50_by_day(g, col).mean()})
+    return pd.DataFrame(rows)
+
+
+def three_feat_lgbm(f):
+    tr, va, te = (f[f["date"].dt.year == y] for y in (2023, 2024, 2025))
+    feats = ["stock17_d1", "short_rate_dow", "short_rate_all"]
+    m = fit_lgbm(tr, feats)
+    te = te[["station_id", "date", "y"] + feats].copy()
+    te["s"] = m.predict_proba(te[feats])[:, 1]
+    return pd.DataFrame([{"모델": "재고 + 과거 부족 비율 (LightGBM)", "피처 수": 3,
+                          "검증 PR-AUC": ap(va["y"], m.predict_proba(va[feats])[:, 1]),
+                          "평가 PR-AUC": ap(te["y"], te["s"]), "평가 Top50": top50_by_day(te, "s").mean()}])
+
+
 def main():
     ap_ = argparse.ArgumentParser()
     ap_.add_argument("--no-lag", action="store_true")
@@ -413,7 +439,8 @@ def main():
             ("extra_error_by_group", lambda: error_analysis(f, p)),
             ("extra_missing_dates", lambda: missing_dates(f)),
             ("extra_daily_dist", lambda: daily_dist(p)),
-            ("extra_model_ci", lambda: model_ci(p, args.n_boot))]
+            ("extra_model_ci", lambda: model_ci(p, args.n_boot)),
+            ("extra_base1_score", lambda: base1_score(p))]
     if not args.no_lag:
         jobs.append(("extra_lag_test", lambda: lag_experiment(f)))
         jobs.append(("extra_rent_leak", lambda: rent_leak(f)))
@@ -422,6 +449,7 @@ def main():
         jobs.append(("extra_simple_baseline", lambda: simple_baseline(f, p)))
         jobs.append(("extra_no_forecast", lambda: no_forecast(f, args.n_boot)))
         jobs.append(("extra_select_top50", lambda: select_by_top50(f, p)))
+        jobs.append(("extra_three_feat_lgbm", lambda: three_feat_lgbm(f)))
     if args.only:
         jobs = [j for j in jobs if any(k in j[0] for k in args.only)]
     for name, job in jobs:
